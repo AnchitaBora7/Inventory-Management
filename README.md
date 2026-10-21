@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Smart Inventory Management System
 
 A Flask and SQLite inventory application with separate workspace pages, role-based access, batch expiry tracking, stock adjustments, charts, and reports.
@@ -171,3 +172,7 @@ python -m unittest discover -s tests -p "test_*.py"
 ```
 
 Tests use isolated temporary databases. Coverage includes authentication, permissions, migrations, stock validation, adjustments, report filters and exports, batch expiry isolation, audit records, transaction rollback, and concurrent stock-out requests.
+=======
+# Inventory-Management
+Build a system that tracks stock levels in real time, records every stock movement, alerts the user when items run low, and gives useful reports and predictions to help manage inventory.
+>>>>>>> 134d043bba5a2280c4a568f431b7f04e971b6ff0
