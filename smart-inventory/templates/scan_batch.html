@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card scan-batch-card">
+  <h2>Scan a batch QR code</h2>
+  <p class="muted small">Choose the camera or upload a QR image. The image is decoded in your browser; only the batch code is sent to the app.</p>
+  <div id="qr-reader" aria-label="QR scanner"></div>
+  <p id="scan-status" class="muted small" role="status"></p>
+  <form id="batch-lookup" method="post" action="{{ url_for('lookup_batch') }}" class="form-buttons scan-code-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Or enter a batch code<input id="batch-code" name="code" type="text" placeholder="SI-BATCH-6" maxlength="27" autocomplete="off" required></label>
+    <button class="btn btn-primary" type="submit">Find batch</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script defer src="{{ url_for('static', filename='vendor/html5-qrcode-2.3.8.min.js') }}"></script><script defer src="{{ url_for('static', filename='batch-scan.js') }}"></script>{% endblock %}

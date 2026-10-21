@@ -31,9 +31,9 @@
         <td class="num">&#8377;{{ "{:,.2f}".format(p.value) }}</td>
         <td><span class="status {{ p.stock_status()|lower|replace(' ', '-') }}">{{ p.stock_status() }}</span></td>
         <td class="batch-cell">
-          {% for b in batches_by_product.get(p.id, []) %}<div class="batch-line"><strong>Batch #{{ b.id }}</strong> &middot; {{ b.quantity }} units<br>{{ b.expiry_date or 'No expiry' }}
+          {% for b in batches_by_product.get(p.id, []) %}<div class="batch-line"><a href="{{ url_for('batch_detail_page', batch_id=b.id) }}"><strong>Batch #{{ b.id }}</strong></a> &middot; {{ b.quantity }} units<br>{{ b.expiry_date or 'No expiry' }}
           {% if b.expiry_date %}<span class="status {{ 'out-of-stock' if b.expiry_status(today) == 'Expired' else 'low-stock' if b.days_until_expiry(today) <= 30 else 'in-stock' }}">{{ b.expiry_status(today) }}</span>{% endif %}</div>
-          {% else %}<span class="muted">No stock</span>{% endfor %}
+          {% else %}<span class="muted">No stock</span>{% endfor %}{% if batches_by_product.get(p.id) %}<br><a href="{{ url_for('product_batches_page', product_id=p.id) }}">Active batch QR labels</a>{% endif %}
         </td>
         <td class="actions"><a class="btn btn-small btn-in" href="{{ url_for('stock_form_page', product_id=p.id, action='IN') }}">Stock in</a> <a class="btn btn-small btn-out" href="{{ url_for('stock_form_page', product_id=p.id, action='OUT') }}">Stock out</a></td>
         {% if is_admin %}

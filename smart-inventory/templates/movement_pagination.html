@@ -1,0 +1,8 @@
+<nav class="movement-pagination" aria-label="Movement history pages">
+  <p class="muted small">Showing {{ first_row }}–{{ last_row }} of {{ total }} records · 50 per page</p>
+  <div class="pagination-controls">
+    {% if page > 1 %}<a class="btn btn-ghost" href="{{ url_for(pagination_endpoint, start=start, end=end, page=page-1) }}">Previous</a>{% endif %}
+    <span class="small">Page {{ page }} of {{ page_count }}</span>
+    {% if page < page_count %}<a class="btn btn-ghost" href="{{ url_for(pagination_endpoint, start=start, end=end, page=page+1) }}">Next</a>{% endif %}
+  </div>
+</nav>

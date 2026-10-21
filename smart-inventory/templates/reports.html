@@ -5,20 +5,21 @@
   <label>Report<select name="report" id="report-type">
     <option value="stock" {% if report == 'stock' %}selected{% endif %}>Current stock report</option>
     <option value="movement" {% if report == 'movement' %}selected{% endif %}>Movement report by date range</option>
+    <option value="adjustment" {% if report == 'adjustment' %}selected{% endif %}>Adjustment report by date range</option>
     <option value="low-stock" {% if report == 'low-stock' %}selected{% endif %}>Low stock report</option>
   </select></label>
   <label>From<input type="date" name="start" value="{{ start }}"></label>
   <label>Through<input type="date" name="end" value="{{ end }}"></label>
   <button type="submit" class="btn btn-primary">View report</button>
   <a class="btn btn-ghost" href="{{ url_for('reports_page') }}">Reset</a>
-  <p class="muted small">Dates filter the movement report, including both selected days. Leave dates blank for all recorded activity.</p>
+  <p class="muted small">Dates filter movement and adjustment reports, including both selected days. Leave dates blank for all recorded activity.</p>
 </form>
 <section class="card">
 <div class="card-head"><div><h2>{{ report_title }}</h2><p class="muted small">{{ rows|length }} records{% if report == 'low-stock' %} &middot; Includes out-of-stock products{% endif %}</p></div><div class="form-buttons">
   <a class="btn btn-primary" href="{{ url_for('reports_page', report=report, start=start, end=end, export='csv') }}">Export CSV</a>
   <a class="btn btn-ghost" href="{{ url_for('reports_page', report=report, start=start, end=end, export='print') }}" target="_blank" rel="noopener">Print / Save PDF</a>
 </div></div>
-{% if report == 'movement' %}<p class="muted small">Period: {{ start or 'Beginning of records' }} to {{ end or 'Latest recorded movement' }}. Quantities represent units moved.</p>{% endif %}
+{% if report in ('movement', 'adjustment') %}<p class="muted small">Period: {{ start or 'Beginning of records' }} to {{ end or 'Latest recorded movement' }}. Quantities represent units moved.</p>{% endif %}
 <div class="table-wrap"><table><thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead><tbody>
 {% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ headers|length }}" class="muted">No records match this report.</td></tr>{% endfor %}

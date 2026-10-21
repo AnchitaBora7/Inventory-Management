@@ -5,6 +5,7 @@ All SQL lives here so the Flask routes in app.py stay small.
 """
 import secrets
 import sqlite3
+from math import ceil
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -519,13 +520,60 @@ class Inventory:
             grouped.setdefault(batch.product_id, []).append(batch)
         return grouped
 
-    def _movements_from_rows(self, rows):
+    def get_batch(self, batch_id):
+        """Find a batch even when its remaining quantity is zero."""
         with db(self.db_path) as conn:
-            allocations = conn.execute("SELECT * FROM movement_batches ORDER BY id").fetchall()
+            row = conn.execute(
+                "SELECT b.*, p.name FROM stock_batches b "
+                "JOIN products p ON p.id = b.product_id WHERE b.id = ?",
+                (batch_id,)).fetchone()
+        if row is None:
+            return None
+        return StockBatch(row["id"], row["product_id"], row["name"],
+                          row["quantity"], row["expiry_date"])
+
+    def get_demand_forecasts(self, today=None):
+        """Estimate seven-day outgoing units from the last 30 calendar days."""
+        today = today or inventory_today()
+        start = (today - timedelta(days=29)).isoformat()
+        with db(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT product_id, SUM(quantity) AS units FROM stock_movements "
+                "WHERE action = 'OUT' AND movement_type = 'stock' "
+                "AND substr(timestamp, 1, 10) BETWEEN ? AND ? "
+                "AND product_id IS NOT NULL GROUP BY product_id",
+                (start, today.isoformat())).fetchall()
+        observed = {row["product_id"]: row["units"] for row in rows}
+        forecasts = []
+        for product in self.get_products():
+            units = observed.get(product.id, 0)
+            daily_rate = units / 30
+            expected_units = ceil(daily_rate * 7)
+            forecasts.append({
+                "product": product,
+                "units_out_last_30_days": units,
+                "average_units_out_per_day": daily_rate,
+                "expected_units_out_next_7_days": expected_units,
+                "units_to_order": max(0, expected_units + product.min_stock - product.quantity),
+                "days_current_stock_lasts": int(product.quantity / daily_rate) if daily_rate else None,
+            })
+        return forecasts
+
+    def _movements_from_rows(self, rows):
+        if not rows:
+            return []
         details = {}
-        for allocation in allocations:
-            details.setdefault(allocation["movement_id"], []).append(
-                f"Batch #{allocation['batch_label']}: {allocation['quantity']} units ({allocation['expiry_date'] or 'No expiry'})")
+        with db(self.db_path) as conn:
+            ids = [row["id"] for row in rows]
+            for start in range(0, len(ids), 500):
+                chunk = ids[start:start + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                allocations = conn.execute(
+                    f"SELECT * FROM movement_batches WHERE movement_id IN ({placeholders}) ORDER BY id",
+                    chunk).fetchall()
+                for allocation in allocations:
+                    details.setdefault(allocation["movement_id"], []).append(
+                        f"Batch #{allocation['batch_label']}: {allocation['quantity']} units ({allocation['expiry_date'] or 'No expiry'})")
         return [StockMovement(r["id"], r["product_id"], r["product_name"], r["user_id"],
                               r["username"], r["action"], r["quantity"], r["timestamp"],
                               r["movement_type"], r["reason"], r["notes"], "; ".join(details.get(r["id"], [])))
@@ -559,7 +607,8 @@ class Inventory:
         return self._movements_from_rows(rows)
 
 
-    def get_movements(self, start=None, end=None):
+    @staticmethod
+    def _movement_where(start=None, end=None, movement_type=None):
         conditions, params = [], []
         if start:
             conditions.append("substr(m.timestamp, 1, 10) >= ?")
@@ -567,12 +616,34 @@ class Inventory:
         if end:
             conditions.append("substr(m.timestamp, 1, 10) <= ?")
             params.append(end)
+        if movement_type is not None:
+            if movement_type not in ("stock", "adjustment"):
+                raise ValueError("Unknown movement type")
+            conditions.append("m.movement_type = ?")
+            params.append(movement_type)
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        return where, params
+
+    def count_movements(self, start=None, end=None, movement_type=None):
+        where, params = self._movement_where(start, end, movement_type)
+        with db(self.db_path) as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM stock_movements m JOIN users u ON u.id = m.user_id" + where,
+                params).fetchone()[0]
+
+    def get_movements(self, start=None, end=None, *, movement_type=None, limit=None, offset=0):
+        where, params = self._movement_where(start, end, movement_type)
+        pagination = ""
+        if limit is not None:
+            if limit < 1 or offset < 0:
+                raise ValueError("Invalid movement page")
+            pagination = " LIMIT ? OFFSET ?"
+            params += [limit, offset]
         with db(self.db_path) as conn:
             rows = conn.execute(
                 "SELECT m.*, u.username FROM stock_movements m"
                 " JOIN users u ON u.id = m.user_id" + where +
-                " ORDER BY m.timestamp DESC, m.id DESC", params
+                " ORDER BY m.timestamp DESC, m.id DESC" + pagination, params
             ).fetchall()
         return self._movements_from_rows(rows)
 

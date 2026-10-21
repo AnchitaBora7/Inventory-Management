@@ -41,6 +41,30 @@
   </form>
   {% else %}<p class="muted">No products are available to adjust.</p>{% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('product_form_page') }}">Add a product</a>{% endif %}{% endif %}
 </section>
+<form method="get" class="card report-filters" aria-label="Filter adjustment history">
+  <label>From<input type="date" name="start" value="{{ start }}"></label>
+  <label>Through<input type="date" name="end" value="{{ end }}"></label>
+  <button class="btn btn-primary" type="submit">Filter adjustments</button>
+  <a class="btn btn-ghost" href="{{ url_for('adjustments_page') }}">Reset</a>
+  <a class="btn btn-ghost" href="{{ url_for('reports_page', report='adjustment', start=start, end=end, export='csv') }}">Export all matching CSV</a>
+  <p class="muted small">Includes both selected days. Leave dates blank to view all adjustments. CSV includes every matching record.</p>
+</form>
+<section class="card" id="adjustment-history">
+  <h2>Adjustment history</h2>
+  {% if history %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>User</th><th>Product</th><th>Action</th><th class="num">Amount</th><th>Reason</th><th>Notes</th><th>Batch details</th></tr></thead>
+    <tbody>{% for m in history %}<tr>
+      <td>{{ m.timestamp }}</td><td>{{ m.username }}</td><td>{{ m.product_name }}</td>
+      <td><span class="status {{ 'in-stock' if m.action == 'IN' else 'low-stock' }}">{{ 'Increase' if m.action == 'IN' else 'Decrease' }}</span></td>
+      <td class="num">{{ m.quantity }}</td><td>{{ m.reason or '-' }}</td>
+      <td class="movement-notes">{{ m.notes or '-' }}</td><td>{{ m.batch_details or 'Not recorded' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No adjustments match this date range.</p>{% endif %}
+  {% set pagination_endpoint = 'adjustments_page' %}
+  {% include 'movement_pagination.html' %}
+</section>
 {% endblock %}
 
 {% block scripts %}<script src="{{ url_for('static', filename='stock-form.js') }}"></script>{% endblock %}

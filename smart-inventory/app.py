@@ -6,12 +6,14 @@ on the server, so hidden buttons are not the only protection.
 """
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 
 import os
+import re
 import secrets
 from functools import wraps
 
+import qrcode
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    session, url_for, Response)
 
@@ -146,8 +148,13 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
     # ------------------------------------------------------------ dashboard
 
     def render_workspace(template, title, description="", active_page=None, **context):
+        products = inventory.get_products()
+        today = inventory_today()
         return render_template(template, page_title=title, page_description=description,
-                               active_page=active_page or request.endpoint, **context)
+                               active_page=active_page or request.endpoint,
+                               stock_alert_count=sum(p.stock_status() != "In Stock" for p in products),
+                               expiry_alert_count=len(inventory.get_expiry_alerts(products, today=today)),
+                               **context)
 
     def read_date_range():
         values = []
@@ -165,6 +172,21 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
             abort(400, "Start date must be on or before end date.")
         return start, end
 
+    def movement_page_context(movement_type=None):
+        start, end = read_date_range()
+        raw_page = request.args.get("page", "1")
+        if not raw_page.isascii() or not raw_page.isdecimal() or len(raw_page) > 9 or int(raw_page) < 1:
+            abort(400, "Page must be a positive number.")
+        total = inventory.count_movements(start, end, movement_type)
+        page_count = max(1, (total + 49) // 50)
+        page = min(int(raw_page), page_count)
+        history = inventory.get_movements(start, end, movement_type=movement_type,
+                                          limit=50, offset=(page - 1) * 50)
+        return dict(history=history, start=start, end=end, page=page,
+                    page_count=page_count, total=total,
+                    first_row=(page - 1) * 50 + 1 if total else 0,
+                    last_row=min(page * 50, total))
+
     @app.route("/")
     @login_required
     def dashboard():
@@ -179,6 +201,74 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
     def products_page():
         return render_workspace("products.html", "Products", "Search your inventory and record stock in or out.",
                                 products=inventory.get_products(), batches_by_product=inventory.get_batches_by_product(), today=inventory_today())
+
+    @app.route("/products/<int:product_id>/batches")
+    @login_required
+    def product_batches_page(product_id):
+        product = inventory.get_product(product_id)
+        if product is None:
+            abort(404)
+        return render_workspace("product_batches.html", f"{product.name} batches",
+                                "View and export QR labels for batches with stock remaining.",
+                                active_page="products_page", product=product,
+                                batches=inventory.get_batches(product_id),
+                                today=inventory_today())
+
+    @app.route("/batches/<int:batch_id>")
+    @login_required
+    def batch_detail_page(batch_id):
+        batch = inventory.get_batch(batch_id)
+        if batch is None:
+            abort(404)
+        return render_workspace("batch_detail.html", f"Batch #{batch.id}",
+                                "Current batch information and QR label.",
+                                active_page="products_page", batch=batch, today=inventory_today())
+
+    @app.route("/batches/<int:batch_id>/qr.png")
+    @login_required
+    def batch_qr_png(batch_id):
+        if inventory.get_batch(batch_id) is None:
+            abort(404)
+        code = qrcode.QRCode(box_size=10, border=4)
+        code.add_data(f"SI-BATCH-{batch_id}")
+        code.make(fit=True)
+        output = io.BytesIO()
+        code.make_image(fill_color="black", back_color="white").save(output, format="PNG")
+        response = Response(output.getvalue(), mimetype="image/png")
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.args.get("download") == "1":
+            response.headers["Content-Disposition"] = f'attachment; filename="batch-{batch_id}-qr.png"'
+        return response
+
+    @app.route("/batches/scan")
+    @login_required
+    def scan_batch_page():
+        return render_workspace("scan_batch.html", "Scan a batch",
+                                "Use your camera, upload a QR image, or enter a batch code.",
+                                active_page="scan_batch_page")
+
+    @app.route("/batches/lookup", methods=["POST"])
+    @login_required
+    def lookup_batch():
+        value = request.form.get("code", "").strip()
+        match = re.fullmatch(r"SI-BATCH-([1-9][0-9]{0,17})", value, re.IGNORECASE)
+        if match is None:
+            flash("Enter a valid batch code, such as SI-BATCH-6.", "error")
+            return redirect(url_for("scan_batch_page"))
+        batch_id = int(match.group(1))
+        if inventory.get_batch(batch_id) is None:
+            abort(404)
+        return redirect(url_for("batch_detail_page", batch_id=batch_id))
+
+    @app.route("/forecast")
+    @login_required
+    def forecast_page():
+        today = inventory_today()
+        return render_workspace("forecast.html", "Demand forecast",
+                                "Estimate outgoing stock for the next seven days.",
+                                forecasts=inventory.get_demand_forecasts(today=today),
+                                start_date=today - timedelta(days=29), today=today)
 
     @app.route("/stock-alerts")
     @login_required
@@ -196,9 +286,8 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
     @app.route("/activity")
     @login_required
     def activity_page():
-        start, end = read_date_range()
         return render_workspace("activity.html", "Stock activity", "Browse recorded movements by date range.",
-                                history=inventory.get_movements(start, end), start=start, end=end)
+                                **movement_page_context())
 
     def incoming_expiry():
         mode = request.form.get("expiry_mode", "")
@@ -245,13 +334,15 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
                 return render_workspace("adjustments.html", "Stock adjustments",
                     "Correct inventory for damaged, lost, or miscounted items.",
                     products=inventory.get_products(), batches=inventory.get_batches(), reasons=ADJUSTMENT_REASONS,
-                    selected_product=request.form.get("product_id", "")), 400
+                    selected_product=request.form.get("product_id", ""),
+                    **movement_page_context("adjustment")), 400
             flash("Stock adjustment recorded.", "success")
             return redirect(url_for("activity_page"))
         return render_workspace("adjustments.html", "Stock adjustments",
             "Correct inventory for damaged, lost, or miscounted items.",
             products=inventory.get_products(), batches=inventory.get_batches(), reasons=ADJUSTMENT_REASONS,
-            selected_product=request.args.get("product_id", ""))
+            selected_product=request.args.get("product_id", ""),
+            **movement_page_context("adjustment"))
 
     @app.route("/products/add", methods=["GET"])
     @admin_required
@@ -286,7 +377,7 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
     @login_required
     def reports_page():
         report = request.args.get("report", "stock")
-        if report not in ("stock", "movement", "low-stock"):
+        if report not in ("stock", "movement", "adjustment", "low-stock"):
             abort(400, "Unknown report type.")
         export = request.args.get("export", "")
         if export not in ("", "csv", "print"):
@@ -294,14 +385,16 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
         start, end = read_date_range()
         products = inventory.get_products()
         stats = inventory.get_dashboard_stats(products)
-        titles = {"stock": "Current stock report", "movement": "Movement report", "low-stock": "Low stock report"}
-        if report == "movement":
+        titles = {"stock": "Current stock report", "movement": "Movement report",
+                  "adjustment": "Adjustment report", "low-stock": "Low stock report"}
+        if report in ("movement", "adjustment"):
             headers = ["Date and time", "User", "Product", "Type", "Action", "Reason", "Notes", "Batch details", "Units"]
             rows = [[m.timestamp, m.username, m.product_name,
                      "Adjustment" if m.movement_type == "adjustment" else "Stock movement",
                      ("Increase" if m.action == "IN" else "Decrease") if m.movement_type == "adjustment" else m.action,
                      m.reason, m.notes, m.batch_details, m.quantity]
-                    for m in inventory.get_movements(start, end)]
+                    for m in inventory.get_movements(start, end,
+                        movement_type="adjustment" if report == "adjustment" else None)]
         else:
             selected = products if report == "stock" else [p for p in products if p.stock_status() != "In Stock"]
             headers = ["Product", "Category", "Quantity", "Minimum stock", "Price (INR)", "Value (INR)", "Stock status", "Batches / expiry dates"]

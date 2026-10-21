@@ -30,6 +30,8 @@ See the [technical guide](../PROJECT_TECHNICAL_GUIDE.md) and [viva questions](..
 
 ## Batch numbering and expiry tracking
 
+Each batch has a QR label containing a stable code such as `SI-BATCH-6`. Open **Active batch QR labels** on a product to view and download PNG labels for batches with units remaining. Depleted batches disappear from that list. **Scan batch** accepts a camera scan, an uploaded QR image, or a typed code. Camera and image scanning use the locally bundled `html5-qrcode` library in the browser; the uploaded image stays in the browser and only its decoded code is submitted to Flask. Camera access needs permission and HTTPS or localhost. A previously printed label for a depleted batch still opens its current details so the scan can identify it as empty. The details page reads the current product, remaining quantity, expiry date, and expiry status from SQLite each time it opens. A deleted product's batch labels are no longer available.
+
 A batch groups stock for one product under one expiry date. IDs such as #1, #2, and #3 are assigned in creation order across all products. They identify batches, not quantities or expiry order. Numbers can grow beyond #100 and may have gaps.
 
 Example: Apples may have batch #1 with 5 units expiring on 2026-10-20 and batch #3 with 10 units expiring on 2026-11-10. The total is 15 units, but only the first 5 expire on 2026-10-20.
@@ -49,13 +51,15 @@ Stock In asks for the delivery quantity and its expiry date or `No expiry / date
 
 Stock adjustments record an increase or decrease, positive whole-number quantity, required reason, optional notes, and optional batch selection. Reasons include Damaged, Lost, Counting error, Found stock, and Other. Enter the number of units changed, not the final stock count. For damage or loss, select the affected batch; increases use an existing batch or a chosen expiry date.
 
-Activity and movement exports record the user, timestamp, direction, quantity, adjustment details, and batch allocations. Opening quantities and direct product edits are not stock movements. Quantity changes and audit records commit together; failed operations roll back.
+Activity and movement exports record the user, timestamp, direction, quantity, adjustment details, and batch allocations. Stock activity and adjustment history show 50 records per page, with date filters and Previous/Next navigation. Their CSV exports include every record matching the selected dates, regardless of the page shown. The adjustment CSV contains only adjustments. Opening quantities and direct product edits are not stock movements. Quantity changes and audit records commit together; failed operations roll back.
 
 ## Charts and reports
 
+**Demand forecast** uses a 30-day moving average of each product's recorded Stock Out units. It divides the units taken out over the past 30 calendar days by 30, then multiplies by seven and rounds up to estimate units likely to be taken out in the next seven days. **Units to order** is a separate calculation: expected seven-day use plus the minimum stock target minus current stock, floored at zero. The table also shows estimated days of stock cover. Stock In, adjustments, and opening quantities are excluded. Days with no movement count as zero. The estimate can miss demand when an item was out of stock.
+
 Charts includes stock health, top-eight product values, stock units by category, and monthly in/out units for 12 calendar months. Monthly movement totals exclude adjustments, opening quantities, and direct edits. Data tables remain available if the Chart.js CDN cannot load.
 
-Reports includes current stock, low stock (including out-of-stock products), and movement history filtered by an inclusive date range. CSV downloads and browser Print / Save PDF preserve the selected report filters. Choose Save as PDF in the browser print dialog.
+Reports includes current stock, low stock (including out-of-stock products), movement history, and adjustment history filtered by an inclusive date range. CSV downloads and browser Print / Save PDF preserve the selected report filters. Choose Save as PDF in the browser print dialog.
 
 ## Database and tests
 

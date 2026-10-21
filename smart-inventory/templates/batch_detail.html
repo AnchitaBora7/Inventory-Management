@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card batch-detail-card">
+  <div class="card-head"><h2>{{ batch.name }} · Batch #{{ batch.id }}</h2><span class="status {{ 'out-of-stock' if batch.quantity == 0 else 'in-stock' }}">{{ batch.quantity }} units remaining</span></div>
+  <div class="batch-detail-grid">
+    <div class="batch-qr-label"><img src="{{ url_for('batch_qr_png', batch_id=batch.id) }}" alt="QR code for batch {{ batch.id }}"><strong>SI-BATCH-{{ batch.id }}</strong></div>
+    <dl class="batch-facts"><dt>Product</dt><dd>{{ batch.name }}</dd><dt>Batch number</dt><dd>#{{ batch.id }}</dd><dt>Units remaining</dt><dd>{{ batch.quantity }}</dd><dt>Expiry date</dt><dd>{{ batch.expiry_date or 'No expiry date recorded' }}</dd><dt>Expiry status</dt><dd><span class="status {{ 'out-of-stock' if batch.expiry_status(today) == 'Expired' else 'low-stock' if batch.expiry_status(today) in ('Expires today', 'Expiring soon') else 'in-stock' }}">{{ batch.expiry_status(today) }}</span></dd></dl>
+  </div>
+  <div class="form-buttons batch-detail-actions"><a class="btn btn-primary" href="{{ url_for('batch_qr_png', batch_id=batch.id, download=1) }}">Download QR PNG</a><button class="btn btn-ghost" type="button" onclick="window.print()">Print label</button><a class="btn btn-ghost" href="{{ url_for('product_batches_page', product_id=batch.product_id) }}">All {{ batch.name }} batches</a></div>
+</section>
+{% endblock %}

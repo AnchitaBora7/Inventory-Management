@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <div class="card-head"><h2>{{ product.name }} batch QR labels</h2><a class="btn btn-ghost" href="{{ url_for('products_page') }}">Back to products</a></div>
+  <p class="muted small">Showing only batches with units remaining.</p>
+  <div class="table-wrap"><table><thead><tr><th>Batch</th><th>Units remaining</th><th>Expiry date</th><th>Expiry status</th><th>QR label</th></tr></thead><tbody>
+  {% for batch in batches %}<tr><td>#{{ batch.id }}</td><td>{{ batch.quantity }}</td><td>{{ batch.expiry_date or 'No expiry date' }}</td><td>{{ batch.expiry_status(today) }}</td><td><a class="btn btn-small btn-ghost" href="{{ url_for('batch_detail_page', batch_id=batch.id) }}">View label</a> <a class="btn btn-small btn-primary" href="{{ url_for('batch_qr_png', batch_id=batch.id, download=1) }}">Download PNG</a></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No stocked batches need QR labels.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block heading_action %}<a class="btn btn-primary" href="{{ url_for('adjustments_page') }}">+ Stock adjustment</a>{% endblock %}
 {% block content %}
-<form method="get" class="card report-filters"><label>From<input type="date" name="start" value="{{ start }}"></label><label>Through<input type="date" name="end" value="{{ end }}"></label><button class="btn btn-primary" type="submit">Filter activity</button><a class="btn btn-ghost" href="{{ url_for('activity_page') }}">Reset</a><a class="btn btn-ghost" href="{{ url_for('reports_page', report='movement', start=start, end=end) }}">Export movement report</a><p class="muted small">Includes both selected days. Leave dates blank to view all activity.</p></form>
+<form method="get" class="card report-filters"><label>From<input type="date" name="start" value="{{ start }}"></label><label>Through<input type="date" name="end" value="{{ end }}"></label><button class="btn btn-primary" type="submit">Filter activity</button><a class="btn btn-ghost" href="{{ url_for('activity_page') }}">Reset</a><a class="btn btn-ghost" href="{{ url_for('reports_page', report='movement', start=start, end=end, export='csv') }}">Export all matching CSV</a><p class="muted small">Includes both selected days. Leave dates blank to view all activity. CSV includes every matching record.</p></form>
 
 <!-- Stock history -->
 <section class="card" id="history">
@@ -26,6 +26,8 @@
   {% else %}
     <p class="muted">No stock movements match this date range.</p>
   {% endif %}
+  {% set pagination_endpoint = 'activity_page' %}
+  {% include 'movement_pagination.html' %}
 </section>
 
 

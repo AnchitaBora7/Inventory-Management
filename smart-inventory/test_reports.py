@@ -7,6 +7,7 @@ import re
 import tempfile
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from app import create_app
 from models import Inventory, InventoryError, UserStore, db, init_db
@@ -35,6 +36,41 @@ class ReportsTests(unittest.TestCase):
     def add(self, name='Notebook', quantity=10, category='Office'):
         self.inventory.add_product(name, quantity, 2.5, 3, category=category)
         return next(p for p in self.inventory.get_products() if p.name == name)
+
+    def test_sidebar_badges_follow_current_alerts_without_replacing_icons(self):
+        self.login()
+
+        def alert_links():
+            html = self.client.get('/products').get_data(as_text=True)
+            return tuple(re.search(r'<a[^>]*href="/' + path + r'"[^>]*>(.*?)</a>', html, re.S).group(0)
+                         for path in ('stock-alerts', 'expiry-alerts'))
+
+        with patch('app.inventory_today', return_value=date(2026, 10, 21)):
+            stock_link, expiry_link = alert_links()
+            self.assertIn('&#9888;', stock_link)
+            self.assertIn('&#9201;', expiry_link)
+            self.assertNotIn('nav-alert-badge', stock_link)
+            self.assertNotIn('nav-alert-badge', expiry_link)
+
+            low = self.add('Low', quantity=1)
+            stock_link, expiry_link = alert_links()
+            self.assertIn('nav-alert-badge', stock_link)
+            self.assertIn('&#9888;', stock_link)
+            self.assertIn('1 active alert', stock_link)
+            self.assertNotIn('nav-alert-badge', expiry_link)
+            self.assertIn('&#9201;', expiry_link)
+
+            self.inventory.add_product('Dated', 10, 1, 2, expiry_date='2026-10-23')
+            stock_link, expiry_link = alert_links()
+            self.assertIn('nav-alert-badge', expiry_link)
+            self.assertIn('&#9201;', expiry_link)
+            self.assertIn('1 active alert', expiry_link)
+
+            self.inventory.change_stock(low.id, self.users.get_by_username('admin').id, 'IN', 3)
+            stock_link, expiry_link = alert_links()
+            self.assertNotIn('nav-alert-badge', stock_link)
+            self.assertIn('&#9888;', stock_link)
+            self.assertIn('nav-alert-badge', expiry_link)
 
     def move(self, product, action, amount, timestamp):
         self.inventory.change_stock(product.id, self.users.get_by_username('admin').id, action, amount)

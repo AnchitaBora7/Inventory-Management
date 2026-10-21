@@ -1,0 +1,26 @@
+# Python virtual environments
+/venv/
+/.venv/
+env/
+
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Runtime database and SQLite sidecars
+/smart-inventory/inventory.db
+/smart-inventory/inventory.db-journal
+/smart-inventory/inventory.db-wal
+/smart-inventory/inventory.db-shm
