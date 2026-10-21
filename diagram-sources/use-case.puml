@@ -1,0 +1,42 @@
+@startuml use-case
+left to right direction
+skinparam packageStyle rectangle
+
+actor User
+actor Admin
+Admin -|> User : <<inherits>>
+
+rectangle "Smart Inventory System" {
+  usecase "Log In" as UC1
+  usecase "Log Out" as UC2
+  usecase "View Dashboard" as UC3
+  usecase "View Products" as UC4
+  usecase "Search / Filter Products" as UC5
+  usecase "Stock In" as UC6
+  usecase "Stock Out" as UC7
+  usecase "View Alerts /\nRestock Suggestions" as UC8
+  usecase "View Stock History" as UC9
+
+  usecase "Add Product" as UA1
+  usecase "Edit Product" as UA2
+  usecase "Delete Product" as UA3
+  usecase "Create User" as UA4
+  usecase "Change User Role /\nDisable User" as UA5
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC7
+User --> UC8
+User --> UC9
+
+Admin --> UA1
+Admin --> UA2
+Admin --> UA3
+Admin --> UA4
+Admin --> UA5
+@enduml

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="dashboard-charts" aria-label="Inventory charts">
+<article class="card chart-card"><div class="card-head"><h2>Stock health</h2><span class="chart-chip">Products</span></div><p class="muted small">Products by current stock status.</p>
+{% if products %}<div class="chart-frame"><canvas id="stock-health-chart" role="img" aria-label="Product counts by stock status. See chart data below."></canvas></div>{% else %}<p class="chart-empty">No products yet.</p>{% endif %}
+</article>
+<article class="card chart-card"><div class="card-head"><h2>Inventory value by product</h2><span class="chart-chip">Top 8</span></div><p class="muted small">Price &times; quantity in INR.</p>
+{% if stats.total_value > 0 %}<div class="chart-frame"><canvas id="stock-value-chart" role="img" aria-label="Eight highest product stock values. See chart data below."></canvas></div>{% else %}<p class="chart-empty">No stock value to display yet.</p>{% endif %}
+</article>
+<article class="card chart-card"><div class="card-head"><h2>Stock by category</h2><span class="chart-chip">Units</span></div><p class="muted small">Current quantities grouped by product category.</p>
+{% if stats.total_units > 0 %}<div class="chart-frame"><canvas id="category-chart" role="img" aria-label="Current stock units by category. See chart data below."></canvas></div>{% else %}<p class="chart-empty">No stock units to display yet.</p>{% endif %}
+</article>
+<article class="card chart-card"><div class="card-head"><h2>Monthly stock in vs out</h2><span class="chart-chip">12 months</span></div><p class="muted small">Recorded units moved per month, including the current month. Adjustments, initial quantities and direct product edits are excluded.</p>
+<div class="chart-frame"><canvas id="monthly-chart" role="img" aria-label="Monthly incoming and outgoing stock units. See chart data below."></canvas></div>
+</article>
+<p id="charts-unavailable" class="muted small" hidden>Charts could not load. The data is available in the tables below.</p>
+</section>
+<section class="card"><details><summary>View chart data</summary>
+<h3>Stock health</h3><p>In stock: {{ chart_data.status[0] }} &middot; Low stock: {{ chart_data.status[1] }} &middot; Out of stock: {{ chart_data.status[2] }}</p>
+<h3>Stock by category</h3><div class="table-wrap"><table><thead><tr><th>Category</th><th>Units</th></tr></thead><tbody>{% for label in chart_data.categories.labels %}<tr><td>{{ label }}</td><td>{{ chart_data.categories.units[loop.index0] }}</td></tr>{% else %}<tr><td colspan="2">No products yet.</td></tr>{% endfor %}</tbody></table></div>
+<h3>Monthly stock in vs out</h3><div class="table-wrap"><table><thead><tr><th>Month</th><th>Stock in</th><th>Stock out</th></tr></thead><tbody>{% for month in chart_data.monthly.labels %}<tr><td>{{ month }}</td><td>{{ chart_data.monthly.incoming[loop.index0] }}</td><td>{{ chart_data.monthly.outgoing[loop.index0] }}</td></tr>{% endfor %}</tbody></table></div>
+<h3>Inventory value by product</h3><div class="table-wrap"><table><thead><tr><th>Product</th><th>Value (INR)</th></tr></thead><tbody>{% for p in (chart_data.products|sort(attribute='value', reverse=true))[:8] %}<tr><td>{{ p.name }}</td><td>{{ '%.2f'|format(p.value) }}</td></tr>{% else %}<tr><td colspan="2">No products yet.</td></tr>{% endfor %}</tbody></table></div>
+</details></section>
+<script id="inventory-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script><script defer src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}

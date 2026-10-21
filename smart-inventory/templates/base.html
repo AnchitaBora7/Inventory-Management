@@ -1,0 +1,45 @@
+{% set is_admin = current_user.is_admin() %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }} - Smart Inventory</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="dashboard-page">
+  <aside class="sidebar">
+    <a class="sidebar-brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true">&#9639;</span><span>Smart Inventory<small>Your inventory, simplified</small></span></a>
+    <p class="nav-label">WORKSPACE</p>
+    <nav aria-label="Main navigation">
+{% for endpoint, label, symbol in [('dashboard','Overview','&#9707;'),('products_page','Products','&#9639;'),('product_form_page','Add product','&#43;'),('stock_alerts_page','Stock alerts','&#9888;'),('expiry_alerts_page','Expiry alerts','&#9201;'),('activity_page','Stock activity','&#8644;'),('adjustments_page','Stock adjustments','&#177;'),('charts_page','Charts','&#9636;'),('reports_page','Reports','&#9776;')] %}
+{% if endpoint != 'product_form_page' or is_admin %}<a class="nav-link {{ 'active' if active_page == endpoint else '' }}" href="{{ url_for(endpoint) }}" {% if active_page == endpoint %}aria-current="page"{% endif %}><span aria-hidden="true">{{ symbol|safe }}</span>{{ label }}</a>{% endif %}
+{% endfor %}
+{% if is_admin %}<p class="nav-label">ADMINISTRATION</p><a class="nav-link {{ 'active' if active_page == 'users_page' else '' }}" href="{{ url_for('users_page') }}"><span aria-hidden="true">&#9817;</span>Manage Users</a>{% endif %}
+</nav>
+    <div class="sidebar-note"><span class="note-icon" aria-hidden="true">&#10022;</span><strong>A little more organized.</strong><p>Keep your stock in sight and your day on track.</p></div>
+    <div class="sidebar-profile"><span class="avatar">{{ current_user.username[0]|upper }}</span><div><strong>{{ current_user.username }}</strong><small>{{ current_user.role|capitalize }} workspace</small></div></div>
+  </aside>
+  <header class="topbar">
+    <span class="breadcrumb">Workspace <span>/</span> <strong>{{ page_title }}</strong></span>
+    <div class="who">
+      <span>{{ current_user.username }}</span>
+      <span class="badge role-{{ current_user.role }}">{{ current_user.role|capitalize }}</span>
+      {% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('users_page') }}">Manage Users</a>{% endif %}
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-ghost" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+
+<main class="container">
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+<div class="page-heading"><div><p class="eyebrow">SMART INVENTORY WORKSPACE</p><h1>{{ page_title }}</h1><p class="muted">{{ page_description }}</p></div>{% block heading_action %}{% endblock %}</div>
+{% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body></html>

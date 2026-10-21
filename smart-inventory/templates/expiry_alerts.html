@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card" id="expiry-alerts">
+  <div class="card-head"><h2>Expiry date alerts</h2><span class="chart-chip">{{ expiry_alerts|length }} batches</span></div>
+  <p class="muted small">Expired batches and batches expiring within 30 days, including today. Only batches with units remaining are listed. Dates use India time.</p>
+  {% if expiry_alerts %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Product</th><th>Batch</th><th>Expiry date</th><th>Status</th><th class="num">Units remaining</th><th>Time remaining</th></tr></thead>
+    <tbody>{% for p in expiry_alerts %}
+      {% set days = p.days_until_expiry(today) %}
+      <tr><td>{{ p.name }}</td><td>#{{ p.id }}</td><td>{{ p.expiry_date }}</td>
+      <td><span class="status {{ 'out-of-stock' if days < 0 else 'low-stock' }}">{{ p.expiry_status(today) }}</span></td>
+      <td class="num">{{ p.quantity }}</td>
+      <td>{% if days < 0 %}{{ -days }} day(s) overdue{% elif days == 0 %}Today{% else %}{{ days }} day(s){% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No expiry alerts. Set an expiry date when adding or editing a product to track it here.</p>{% endif %}
+</section>
+
+
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block heading_action %}<a class="btn btn-ghost" href="{{ url_for('adjustments_page') }}">Stock adjustment</a>{% if is_admin %}<a class="btn btn-primary" href="{{ url_for('product_form_page') }}">+ Add product</a>{% endif %}{% endblock %}
+{% block content %}
+<!-- Products -->
+<section class="card" id="products">
+  <div class="card-head">
+    <h2>Products</h2>
+    <div class="filters">
+      <input id="search" type="search" placeholder="Search by name&hellip;" aria-label="Search products">
+      <select id="status-filter" aria-label="Filter by status">
+        <option value="all">All</option>
+        <option value="In Stock">In Stock</option>
+        <option value="Low Stock">Low Stock</option>
+        <option value="Out of Stock">Out of Stock</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+  <table id="product-table">
+    <thead>
+      <tr><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Qty</th><th class="num">Min</th><th class="num">Inventory value</th><th>Status</th><th>Batches / expiry dates</th><th>Stock In / Out</th>{% if is_admin %}<th>Admin</th>{% endif %}</tr>
+    </thead>
+    <tbody>
+    {% for p in products %}
+      <tr data-name="{{ p.name|lower }}" data-status="{{ p.stock_status() }}">
+        <td>{{ p.name }}</td><td>{{ p.category }}</td>
+        <td class="num">&#8377;{{ "%.2f"|format(p.price) }}</td>
+        <td class="num">{{ p.quantity }}</td>
+        <td class="num">{{ p.min_stock }}</td>
+        <td class="num">&#8377;{{ "{:,.2f}".format(p.value) }}</td>
+        <td><span class="status {{ p.stock_status()|lower|replace(' ', '-') }}">{{ p.stock_status() }}</span></td>
+        <td class="batch-cell">
+          {% for b in batches_by_product.get(p.id, []) %}<div class="batch-line"><strong>Batch #{{ b.id }}</strong> &middot; {{ b.quantity }} units<br>{{ b.expiry_date or 'No expiry' }}
+          {% if b.expiry_date %}<span class="status {{ 'out-of-stock' if b.expiry_status(today) == 'Expired' else 'low-stock' if b.days_until_expiry(today) <= 30 else 'in-stock' }}">{{ b.expiry_status(today) }}</span>{% endif %}</div>
+          {% else %}<span class="muted">No stock</span>{% endfor %}
+        </td>
+        <td class="actions"><a class="btn btn-small btn-in" href="{{ url_for('stock_form_page', product_id=p.id, action='IN') }}">Stock in</a> <a class="btn btn-small btn-out" href="{{ url_for('stock_form_page', product_id=p.id, action='OUT') }}">Stock out</a></td>
+        {% if is_admin %}
+        <td class="actions">
+          <a class="btn btn-small btn-ghost" href="{{ url_for('edit_product_page', product_id=p.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('delete_product', product_id=p.id) }}" class="inline js-confirm"
+                data-confirm="Delete {{ p.name }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-small btn-danger" type="submit">Delete</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ 10 if is_admin else 9 }}" class="muted">No products yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p id="no-results" class="muted" hidden>No products match your search.</p>
+</section>
+
+
+{% endblock %}

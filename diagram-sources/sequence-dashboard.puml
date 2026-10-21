@@ -1,0 +1,27 @@
+@startuml sequence-dashboard
+actor "Admin/User" as U
+participant Browser
+participant Flask
+participant "Inventory / Product" as Inv
+database SQLite
+
+U -> Browser : open dashboard
+Browser -> Flask : GET /
+Flask -> Flask : verify logged in
+Flask -> Inv : get_products()
+Inv -> SQLite : SELECT * FROM products
+SQLite --> Inv : rows
+Inv --> Flask : list of Product
+Flask -> Inv : get_dashboard_stats(products)
+Inv --> Flask : totals, low/out counts, stock value
+loop each product
+  Flask -> Inv : stock_status(), suggest_restock()
+  Inv --> Flask : status + suggested units
+end
+Flask -> Inv : get_recent_history(10)
+Inv -> SQLite : SELECT latest 10 stock_movements
+SQLite --> Inv : rows
+Inv --> Flask : list of StockMovement
+Flask --> Browser : render dashboard.html\n(Admin also gets product + user management controls)
+Browser --> U : show dashboard
+@enduml

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block heading_action %}{% if is_admin %}<a class="btn btn-primary" href="{{ url_for('product_form_page') }}">+ Add product</a>{% endif %}{% endblock %}
+{% block content %}
+<section class="welcome-banner"><div><span class="welcome-tag">LET&#8217;S KEEP THINGS MOVING</span><h2>Hello, {{ current_user.username }}!</h2><p>Everything you need for a well-stocked day,<br>all in one place.</p><a href="{{ url_for('products_page') }}" class="banner-link">Explore your inventory <span aria-hidden="true">&#8594;</span></a></div><img src="{{ url_for('static', filename='warehouse.svg') }}" alt="Flat vector illustration of a person organizing warehouse shelves"></section>
+{% include "stats.html" %}
+<section class="overview-links">
+<a class="card overview-link" href="{{ url_for('products_page') }}"><span>INVENTORY</span><h2>Manage your products &rarr;</h2><p>Search products and record stock movements.</p></a>
+<a class="card overview-link" href="{{ url_for('expiry_alerts_page') }}"><span>EXPIRY TRACKING</span><h2>{{ expiry_alerts|length }} batches need attention &rarr;</h2><p>View expired stock and items expiring within 30 days.</p></a>
+<a class="card overview-link" href="{{ url_for('charts_page') }}"><span>ANALYTICS</span><h2>Explore your charts &rarr;</h2><p>Stock health, category totals, value and monthly movements.</p></a>
+<a class="card overview-link" href="{{ url_for('reports_page') }}"><span>REPORTS</span><h2>Review and export reports &rarr;</h2><p>Current stock, low stock and movement reports.</p></a>
+</section>
+{% endblock %}

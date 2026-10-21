@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign Up - Smart Inventory</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-page">
+  <main class="container auth-shell">
+<aside class="auth-visual"><a class="sidebar-brand" href="{{ url_for('login') }}"><span class="brand-mark" aria-hidden="true">&#9639;</span><span>Smart Inventory<small>Your inventory, simplified</small></span></a><div><p class="eyebrow">LESS GUESSWORK. MORE CLARITY.</p><h2>Good stock.<br>Great possibilities.</h2><p>Your products, people, and stock movements.<br>One organized place to keep it all moving.</p></div><img src="{{ url_for('static', filename='warehouse.svg') }}" alt="Flat vector illustration of an organized warehouse"><p class="auth-caption">A smarter space for your everyday inventory.</p></aside><div class="auth-content">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash flash-{{ category }}">{{ message }}</div>
+    {% endfor %}
+    <section class="card login-card">
+      <p class="eyebrow">LET&#8217;S GET ORGANIZED</p><h1>Create your account</h1>
+      <p class="muted">Create a User account to access the inventory.</p>
+      <form method="post" action="{{ url_for('signup') }}" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Username
+          <input name="username" value="{{ username }}" required autofocus autocomplete="username">
+        </label>
+        <label>Password
+          <input name="password" type="password" required minlength="8" autocomplete="new-password" aria-describedby="password-help">
+        </label>
+        <span id="password-help" class="muted small">Use at least 8 characters.</span>
+        <label>Confirm Password
+          <input name="confirm_password" type="password" required minlength="8" autocomplete="new-password">
+        </label>
+        <button class="btn btn-primary" type="submit">Sign Up</button>
+      </form>
+      <p class="small">Already have an account? <a href="{{ url_for('login') }}">Log In</a></p>
+    </section>
+  </div></main>
+</body>
+</html>

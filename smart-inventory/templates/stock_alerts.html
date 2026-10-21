@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- Alerts + smart restock suggestions -->
+<section class="card alerts-card" id="alerts">
+  <p class="eyebrow">NEEDS YOUR ATTENTION</p><h2>Stock alerts &amp; restock suggestions</h2>
+  {% if alerts %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Product</th><th>Status</th><th class="num">Qty</th><th class="num">Min stock</th><th class="num">Suggested restock</th></tr></thead>
+      <tbody>
+      {% for p in alerts %}
+        <tr>
+          <td>{{ p.name }}</td>
+          <td><span class="status {{ p.stock_status()|lower|replace(' ', '-') }}">{{ p.stock_status() }}</span></td>
+          <td class="num">{{ p.quantity }}</td>
+          <td class="num">{{ p.min_stock }}</td>
+          <td class="num">{% if p.suggest_restock() %}<strong>+{{ p.suggest_restock() }}</strong> units{% else %}&mdash;{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="muted small">Suggestion = 2 &times; min stock &minus; current quantity.</p>
+  {% else %}
+    <p class="muted">All products are well stocked.</p>
+  {% endif %}
+</section>
+
+
+{% endblock %}

@@ -1,0 +1,12 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ report_title }} - Smart Inventory</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body class="print-report"><div class="print-actions"><button type="button" class="btn btn-primary" id="print-report">Print / Save PDF</button><p>Select “Save as PDF” in your browser’s print dialog to download a PDF.</p></div>
+<h1>{{ report_title }}</h1><p>Smart Inventory &middot; Generated {{ generated }}</p>
+{% if report == 'movement' %}<p>Period: {{ start or 'Beginning of records' }} to {{ end or 'Latest recorded movement' }}</p>{% endif %}
+<p>{{ rows|length }} records</p>
+<table><thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ headers|length }}">No records match this report.</td></tr>{% endfor %}
+</tbody></table>
+<script src="{{ url_for('static', filename='report-print.js') }}"></script>
+</body></html>

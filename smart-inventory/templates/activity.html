@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block heading_action %}<a class="btn btn-primary" href="{{ url_for('adjustments_page') }}">+ Stock adjustment</a>{% endblock %}
+{% block content %}
+<form method="get" class="card report-filters"><label>From<input type="date" name="start" value="{{ start }}"></label><label>Through<input type="date" name="end" value="{{ end }}"></label><button class="btn btn-primary" type="submit">Filter activity</button><a class="btn btn-ghost" href="{{ url_for('activity_page') }}">Reset</a><a class="btn btn-ghost" href="{{ url_for('reports_page', report='movement', start=start, end=end) }}">Export movement report</a><p class="muted small">Includes both selected days. Leave dates blank to view all activity.</p></form>
+
+<!-- Stock history -->
+<section class="card" id="history">
+  <h2>Stock movement history</h2>
+  {% if history %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Time</th><th>User</th><th>Product</th><th>Type</th><th>Action</th><th class="num">Amount</th><th>Reason</th><th>Notes</th><th>Batch details</th></tr></thead>
+      <tbody>
+      {% for m in history %}
+        <tr>
+          <td>{{ m.timestamp }}</td>
+          <td>{{ m.username }}</td>
+          <td>{{ m.product_name }}</td>
+          <td>{{ 'Adjustment' if m.movement_type == 'adjustment' else 'Stock movement' }}</td>
+          <td><span class="status {{ 'in-stock' if m.action == 'IN' else 'low-stock' }}">{% if m.movement_type == 'adjustment' %}{{ 'Increase' if m.action == 'IN' else 'Decrease' }}{% else %}Stock {{ 'In' if m.action == 'IN' else 'Out' }}{% endif %}</span></td>
+          <td class="num">{{ m.quantity }}</td>
+          <td>{{ m.reason or '-' }}</td><td class="movement-notes">{{ m.notes or '-' }}</td><td>{{ m.batch_details or 'Not recorded' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="muted">No stock movements match this date range.</p>
+  {% endif %}
+</section>
+
+
+{% endblock %}

@@ -1,0 +1,27 @@
+@startuml sequence-login
+actor "Admin/User" as U
+participant Browser
+participant Flask
+database SQLite
+
+U -> Browser : enter username + password
+Browser -> Flask : POST /login
+Flask -> SQLite : SELECT user WHERE username = ?
+SQLite --> Flask : user row (password_hash, role, is_active)
+Flask -> Flask : check_password() (Werkzeug hash)
+alt valid credentials and account active
+  Flask -> Flask : session["user_id"] = user.id
+  Flask --> Browser : 302 redirect to dashboard
+  Browser --> U : show dashboard
+else invalid
+  Flask --> Browser : login page + "Invalid username or password"
+  Browser --> U : show error
+end
+
+== Later: any protected action ==
+U -> Browser : click protected action
+Browser -> Flask : request (with session cookie)
+Flask -> SQLite : load user from session["user_id"]
+SQLite --> Flask : user (role, is_active)
+Flask -> Flask : check logged in + role
+@enduml

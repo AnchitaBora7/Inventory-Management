@@ -1,0 +1,48 @@
+@startuml class
+hide empty members
+skinparam classAttributeIconSize 0
+
+class User {
+  - id : int
+  - username : str
+  - password_hash : str
+  - role : str
+  - is_active : bool
+  + check_password(password) : bool
+  + is_admin() : bool
+}
+
+class Product {
+  - id : int
+  - name : str
+  - quantity : int
+  - price : float
+  - min_stock : int
+  + stock_status() : str
+  + suggest_restock() : int
+}
+
+class Inventory {
+  + get_products() : list<Product>
+  + add_product(name, quantity, price, min_stock)
+  + update_product(id, name, quantity, price, min_stock)
+  + delete_product(id)
+  + change_stock(product_id, user_id, action, amount)
+  + get_dashboard_stats() : dict
+  + get_recent_history(limit) : list<StockMovement>
+}
+
+class StockMovement {
+  - id : int
+  - product_id : int
+  - product_name : str
+  - user_id : int
+  - action : str  <<IN | OUT>>
+  - quantity : int
+  - timestamp : str
+}
+
+Inventory "1" o-- "*" Product : manages >
+Product "1" -- "*" StockMovement : has >
+User "1" -- "*" StockMovement : performs >
+@enduml

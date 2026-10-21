@@ -1,0 +1,24 @@
+@startuml sequence-add-product
+actor Admin
+participant Browser
+participant Flask
+participant Inventory
+database SQLite
+
+Admin -> Browser : fill Add Product form
+Browser -> Flask : POST /products/add
+Flask -> Flask : verify session and Admin role
+alt role is Admin
+  Flask -> Inventory : add_product(name, quantity, price, min_stock)
+  Inventory -> Inventory : validate fields
+  Inventory -> SQLite : INSERT INTO products
+  SQLite --> Inventory : ok
+  Inventory --> Flask : ok
+  Flask --> Browser : 302 redirect to dashboard
+  Browser -> Flask : GET /
+  Flask --> Browser : updated product list + dashboard
+  Browser --> Admin : show new product
+else role is User
+  Flask --> Browser : 403 Forbidden
+end
+@enduml

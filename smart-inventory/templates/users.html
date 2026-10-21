@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- User management (Admin only) -->
+<section class="card" id="users">
+  <h2>Manage Users</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>User ID</th><th>Username</th><th>Role</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}{% if u.id == current_user.id %} <span class="muted small">(you)</span>{% endif %}</td>
+        <td>
+          <form method="post" action="{{ url_for('change_role', user_id=u.id) }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <select name="role" aria-label="Role for {{ u.username }}">
+              <option value="user" {% if u.role == 'user' %}selected{% endif %}>User</option>
+              <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Admin</option>
+            </select>
+            <button class="btn btn-small btn-ghost" type="submit">Save</button>
+          </form>
+        </td>
+        <td>{{ u.created_at or 'Unavailable' }}</td>
+        <td><span class="status {{ 'in-stock' if u.is_active else 'out-of-stock' }}">{{ 'Active' if u.is_active else 'Disabled' }}</span></td>
+        <td>
+          {% if u.id != current_user.id %}
+          <form method="post" action="{{ url_for('set_active', user_id=u.id) }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="active" value="{{ '0' if u.is_active else '1' }}">
+            <button class="btn btn-small {{ 'btn-danger' if u.is_active else 'btn-in' }}" type="submit">
+              {{ 'Disable' if u.is_active else 'Enable' }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Create account</h3>
+  <form method="post" action="{{ url_for('add_user') }}" class="grid-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Username <input name="username" required maxlength="50" autocomplete="off"></label>
+    <label>Password <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label>Role
+      <select name="role"><option value="user">User</option><option value="admin">Admin</option></select>
+    </label>
+    <div class="form-buttons"><button class="btn btn-primary" type="submit">Create user</button></div>
+  </form>
+</section>
+
+{% endblock %}

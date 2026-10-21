@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card adjustment-card">
+  <h2>Record an adjustment</h2>
+  <p class="muted small">Use Decrease for damaged or lost items, and Increase for found stock or counting corrections. Every adjustment is saved with your username, date, reason, and notes.</p>
+  {% if products %}
+  <form method="post" action="{{ url_for('adjustments_page') }}" class="grid-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Product
+      <select name="product_id" required>
+        <option value="">Choose a product</option>
+        {% for p in products %}<option value="{{ p.id }}" {% if selected_product == p.id|string %}selected{% endif %}>{{ p.name }} ({{ p.quantity }} available)</option>{% endfor %}
+      </select>
+    </label>
+    <label>Adjustment
+      <select name="direction" required>
+        <option value="decrease" {% if request.form.get('direction', 'decrease') == 'decrease' %}selected{% endif %}>Decrease stock</option>
+        <option value="increase" {% if request.form.get('direction') == 'increase' %}selected{% endif %}>Increase stock</option>
+      </select>
+    </label>
+    <label>Quantity
+      <input name="amount" type="number" min="1" step="1" value="{{ request.form.get('amount', '1') }}" required aria-describedby="adjustment-help">
+    </label>
+    <label>Reason
+      <select name="reason" required><option value="">Choose a reason</option>
+        {% for reason in reasons %}<option value="{{ reason }}" {% if request.form.get('reason') == reason %}selected{% endif %}>{{ reason }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Batch (optional)
+      <select name="batch_id"><option value="">Automatic for decrease / new date for increase</option>
+      {% for b in batches %}<option value="{{ b.id }}" {% if request.form.get('batch_id') == b.id|string %}selected{% endif %}>{{ b.name }} - Batch #{{ b.id }} - {{ b.quantity }} units - {{ b.expiry_date or 'No expiry' }}</option>{% endfor %}</select>
+    </label>
+    <label>Expiry for an increase into new stock<select name="expiry_mode" id="expiry-mode"><option value="">Use selected batch</option><option value="dated" {% if request.form.get('expiry_mode') == 'dated' %}selected{% endif %}>Has an expiry date</option><option value="none" {% if request.form.get('expiry_mode') == 'none' %}selected{% endif %}>No expiry / date unknown</option></select></label>
+    <label>New stock expiry date<input type="date" name="expiry_date" id="incoming-expiry" value="{{ request.form.get('expiry_date', '') }}"></label>
+    <p class="muted small adjustment-help">For damaged or lost items, select the affected product and batch. Leaving batch blank on a decrease uses the earliest expiry first. On an increase, select an existing batch or choose the expiry for the added units. Expiry choices are ignored for decreases.</p>
+    <label class="adjustment-notes">Notes (optional)
+      <textarea name="notes" rows="3" maxlength="500" placeholder="Describe what happened, up to 500 characters.">{{ request.form.get('notes', '') }}</textarea>
+    </label>
+    <p id="adjustment-help" class="muted small adjustment-help">Enter the number of units to add or remove, not the final stock count. A decrease cannot exceed the available quantity.</p>
+    <div class="form-buttons"><button type="submit" class="btn btn-primary">Record adjustment</button><a class="btn btn-ghost" href="{{ url_for('activity_page') }}">View stock activity</a></div>
+  </form>
+  {% else %}<p class="muted">No products are available to adjust.</p>{% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('product_form_page') }}">Add a product</a>{% endif %}{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='stock-form.js') }}"></script>{% endblock %}

@@ -1,0 +1,20 @@
+﻿{% extends "base.html" %}
+{% block content %}
+<section class="card adjustment-card">
+<h2>{{ product.name }}</h2><p class="muted">{{ product.quantity }} total units available</p>
+<form method="post" action="{{ url_for('change_stock', product_id=product.id) }}" class="grid-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ action }}">
+<label>Quantity<input name="amount" type="number" min="1" step="1" value="1" required></label>
+{% if action == 'IN' %}
+<label>Expiry for this delivery<select name="expiry_mode" id="expiry-mode" required><option value="">Choose expiry tracking</option><option value="dated">Has an expiry date</option><option value="none">No expiry / date unknown</option></select></label>
+<label>Delivery expiry date<input type="date" name="expiry_date" id="incoming-expiry"></label>
+<p class="muted small adjustment-help">This receipt keeps its own expiry date. Stock with a different expiry date stays in a separate batch. Receipts with the same expiry date are grouped together.</p>
+{% else %}
+<label>Issue from batch<select name="batch_id"><option value="">Automatic: earliest expiry first</option>{% for b in batches %}<option value="{{ b.id }}">Batch #{{ b.id }} - {{ b.quantity }} units - {{ b.expiry_date or 'No expiry' }}</option>{% endfor %}</select></label>
+<p class="muted small adjustment-help">Automatic allocation uses dated stock in expiry order, followed by stock without an expiry date. Select a batch to issue only from that batch. Expired units remain visible so you can remove them through an adjustment.</p>
+{% endif %}
+<div class="form-buttons"><button type="submit" class="btn btn-primary">Record {{ 'stock in' if action == 'IN' else 'stock out' }}</button><a class="btn btn-ghost" href="{{ url_for('products_page') }}">Back to products</a></div>
+</form></section>
+<section class="card"><h2>Current batches</h2>{% include "batch_table.html" %}</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='stock-form.js') }}"></script>{% endblock %}

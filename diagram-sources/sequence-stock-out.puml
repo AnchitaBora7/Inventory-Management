@@ -1,0 +1,27 @@
+@startuml sequence-stock-out
+actor "Admin/User" as U
+participant Browser
+participant Flask
+participant Inventory
+database SQLite
+
+U -> Browser : choose product + amount, click "Out"
+Browser -> Flask : POST /products/<id>/stock (action=OUT, amount)
+Flask -> Flask : verify logged in
+Flask -> Inventory : change_stock(product_id, user_id, "OUT", amount)
+group one database transaction
+  Inventory -> SQLite : UPDATE products SET quantity = quantity - amount\nWHERE id = ? AND quantity >= amount
+  alt enough stock (1 row updated)
+    Inventory -> SQLite : INSERT INTO stock_movements (product, user_id, OUT, amount, time)
+    Inventory -> SQLite : COMMIT
+    Inventory --> Flask : ok
+    Flask --> Browser : redirect + "Stock Out recorded."
+    Browser --> U : new quantity + recent history
+  else not enough stock (0 rows updated)
+    Inventory -> SQLite : ROLLBACK
+    Inventory --> Flask : InventoryError("Not enough stock")
+    Flask --> Browser : redirect + error message
+    Browser --> U : show error (nothing saved)
+  end
+end
+@enduml

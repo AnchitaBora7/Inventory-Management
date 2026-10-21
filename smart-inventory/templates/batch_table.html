@@ -1,0 +1,4 @@
+﻿<div class="table-wrap"><table><thead><tr><th>Batch</th><th>Units remaining</th><th>Expiry date</th><th>Status</th></tr></thead><tbody>
+{% for b in batches %}<tr><td>#{{ b.id }}</td><td>{{ b.quantity }}</td><td>{{ b.expiry_date or 'No expiry / date unknown' }}</td><td>{{ b.expiry_status(today) if b.expiry_date else 'Not tracked' }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No stock remaining.</td></tr>{% endfor %}
+</tbody></table></div>

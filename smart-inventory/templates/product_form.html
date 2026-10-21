@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- Add / edit product (Admin only) -->
+<section class="card" id="product-form-card">
+  {% if multi_batch %}<p class="muted small">This product has multiple batches. Use Stock In, Stock Out or Stock adjustments to change quantities without merging expiry dates.</p>{% endif %}
+  <h2 id="product-form-title">{{ 'Edit product' if product else 'Add product' }}</h2>
+  <form method="post" action="{{ url_for('edit_product', product_id=product.id) if product else url_for('add_product') }}" id="product-form" class="grid-form"
+        data-add-action="{{ url_for('edit_product', product_id=product.id) if product else url_for('add_product') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Name <input name="name" value="{{ product.name if product else '' }}" required maxlength="100"></label>
+    <label>Price (&#8377;) <input name="price" type="number" min="0" step="0.01" value="{{ product.price if product else 0 }}" required></label>
+    <label>Quantity <input name="quantity" {% if multi_batch %}readonly{% endif %} type="number" min="0" step="1" value="{{ product.quantity if product else 0 }}" required></label>
+    <label>Min stock <input name="min_stock" type="number" min="0" step="1" value="{{ product.min_stock if product else 0 }}" required></label>
+    <label>Category <input name="category" maxlength="60" value="{{ product.category if product else 'Uncategorized' }}" list="category-options"><datalist id="category-options">{% for category in categories %}<option value="{{ category }}">{% endfor %}</datalist></label>
+    <label>Expiry date (optional) <input name="expiry_date" {% if multi_batch %}readonly{% endif %} type="date" value="{{ product.expiry_date or '' if product else '' }}"></label>
+    <div class="form-buttons">
+      <button class="btn btn-primary" type="submit" id="product-submit">{{ 'Save changes' if product else 'Add product' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('products_page') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+
+{% endblock %}

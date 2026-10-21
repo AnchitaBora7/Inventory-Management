@@ -1,0 +1,11 @@
+<!-- Summary cards -->
+<section class="stats">
+  <div class="stat"><span class="stat-symbol" aria-hidden="true">&#9639;</span><span class="stat-label">Total products</span><span class="stat-value">{{ stats.total_products }}</span></div>
+  <div class="stat"><span class="stat-symbol" aria-hidden="true">&#8644;</span><span class="stat-label">Total units</span><span class="stat-value">{{ stats.total_units }}</span></div>
+  <div class="stat warn"><span class="stat-symbol" aria-hidden="true">&#9888;</span><span class="stat-label">Low stock</span><span class="stat-value">{{ stats.low_stock }}</span></div>
+  <div class="stat danger"><span class="stat-symbol" aria-hidden="true">&#8856;</span><span class="stat-label">Out of stock</span><span class="stat-value">{{ stats.out_of_stock }}</span></div>
+  <div class="stat"><span class="stat-symbol" aria-hidden="true">&#8377;</span><span class="stat-label">Total stock value</span><span class="stat-value">&#8377;{{ "{:,.2f}".format(stats.total_value) }}</span></div>
+</section>
+
+
+
