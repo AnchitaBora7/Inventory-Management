@@ -1,0 +1,50 @@
+/* React controls using the original workspace design. */
+button { font: inherit; cursor: pointer; }
+button.nav-link { width: 100%; border: 0; background: transparent; text-align: left; }
+button.nav-link.active, button.nav-link:hover { background: #f0eaff; color: #7448df; }
+button.nav-link.active { box-shadow: inset 3px 0 var(--primary); }
+.sidebar nav > div { width: 100%; }
+.sidebar nav .nav-label { margin: 24px 13px 12px; }
+.sidebar .nav-icon { position: relative; display: inline-block; }
+.link-button, .text-link, .banner-link { border: 0; background: transparent; color: var(--primary); padding: 0; text-decoration: none; font-weight: 600; }
+.link-button:hover, .text-link:hover, .banner-link:hover { text-decoration: underline; }
+.text-link { font-size: inherit; text-align: left; }
+.banner-link { font-size: 12px; color: #7751c1; }
+.overview-link { width: 100%; text-align: left; cursor: pointer; }
+.overview-link:hover { border-color: #b79ce9; }
+.auth-page .auth-shell { margin: 0; }
+.auth-content .stack label { color: var(--muted); }
+.auth-content .stack input { width: 100%; }
+.auth-content .stack button { width: 100%; }
+.auth-content .stack .small { margin: -8px 0 0; }
+.dashboard-page button:not(.nav-link):not(.link-button):not(.text-link):not(.banner-link):not(.overview-link):not(.btn),
+.auth-page button:not(.nav-link):not(.link-button):not(.text-link):not(.banner-link):not(.overview-link):not(.btn) {
+  border: 1px solid transparent; border-radius: 8px; padding: 9px 15px;
+  color: #fff; background: var(--primary); font-size: 12px; font-weight: 600;
+}
+.dashboard-page button.secondary, .auth-page button.secondary { background: #fff !important; color: #76718c !important; border-color: var(--border) !important; }
+.dashboard-page button.danger { background: #ffedef !important; color: #c46777 !important; }
+.dashboard-page button:disabled, .auth-page button:disabled { opacity: .55; cursor: not-allowed; }
+.row-actions, .section-head, .filters, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.section-head { justify-content: space-between; }
+.row-actions { min-width: 130px; }
+.form-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; margin: 22px 0; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: #fcfbff; }
+.form-panel h3, .form-panel .row-actions { grid-column: 1 / -1; margin: 0; }
+.form-panel label { min-width: 0; }
+.form-panel input, .form-panel select { width: 100%; }
+.stock-entry-form { max-width: 1000px; }
+.stock-entry-form .adjustment-help, .stock-form-actions { grid-column: 1 / -1; }
+.stock-entry-form .adjustment-help { margin: 0; }
+.adjustment-entry-form .adjustment-help, .adjustment-actions { grid-column: 1 / -1; }
+.adjustment-entry-form .adjustment-help { margin: 0; }
+.filters { margin-bottom: 18px; }
+.filters label { min-width: 135px; }
+.filters input { width: 100%; }
+.pager { justify-content: center; margin-top: 18px; }
+.qr-small { display: block; width: 64px; }
+.qr-label-cell { display: flex; align-items: center; gap: 10px; }
+.qr-large { width: 220px; max-width: 100%; }
+.button-link { display: inline-block; border-radius: 8px; padding: 10px 15px; background: var(--primary); color: #fff; text-decoration: none; font-size: 12px; font-weight: 600; }
+.button-link:hover { background: var(--primary-dark); }
+@media (max-width: 760px) { .sidebar nav > div { width: auto; } }
+@media print { .sidebar, .topbar, .page-heading, .filters, button, .button-link, .form-panel { display: none !important; } .dashboard-page .container { margin: 0; padding: 0; } .card { box-shadow: none; } }

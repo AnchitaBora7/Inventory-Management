@@ -18,7 +18,7 @@ class SmartInventoryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp.name, "test.db")
-        self.app = create_app(self.db_path, secret_key="test")
+        self.app = create_app(self.db_path, secret_key="test", legacy_ui=True)
         self.users = UserStore(self.db_path)
         self.inventory = Inventory(self.db_path)
         self.users.create_user("alice", "alice123", "user")
@@ -202,7 +202,7 @@ class SmartInventoryTests(unittest.TestCase):
 
     def test_data_persists_after_restart(self):
         self.add("Stapler", 7, 120, 2)
-        restarted = create_app(self.db_path, secret_key="test")
+        restarted = create_app(self.db_path, secret_key="test", legacy_ui=True)
         client = restarted.test_client()
         html = client.get("/login").get_data(as_text=True)
         token = re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)

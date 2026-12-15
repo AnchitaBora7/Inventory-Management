@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Expected stock use over the next seven days</h2>
+  <p class="muted small">Based on recorded Stock Out units from {{ start_date }} through {{ today }}. The daily average includes days with no Stock Out. The seven-day estimate is rounded up to whole units. Stock In, adjustments, and opening quantities are excluded.</p>
+  <div class="table-wrap"><table><thead><tr><th>Product</th><th class="num">Units in stock now</th><th class="num">Units taken out in past 30 days</th><th class="num">Average units taken out per day</th><th class="num">Expected units taken out in next 7 days</th><th class="num">Minimum stock target</th><th class="num">Units to order</th></tr></thead><tbody>
+  {% for row in forecasts %}<tr><td>{{ row.product.name }}</td><td class="num">{{ row.product.quantity }}</td><td class="num">{{ row.units_out_last_30_days }}</td><td class="num">{{ '%.2f'|format(row.average_units_out_per_day) }}</td><td class="num">{{ row.expected_units_out_next_7_days }}</td><td class="num">{{ row.product.min_stock }}</td><td class="num">{{ row.units_to_order }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Add a product to see a forecast.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="muted small">Expected units taken out is a usage estimate, not an order quantity. Units to order = expected seven-day use + minimum stock target − units in stock now, with a minimum of zero. The estimate may miss demand when an item was out of stock.</p>
+</section>
+{% endblock %}

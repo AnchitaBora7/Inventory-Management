@@ -11,18 +11,23 @@ from datetime import date, timedelta
 import os
 import re
 import secrets
+from dataclasses import asdict
 from functools import wraps
 
 import qrcode
-from flask import (Flask, abort, flash, g, redirect, render_template, request,
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request,
                    session, url_for, Response)
 
 from markupsafe import escape
+from werkzeug.exceptions import BadRequest
 
 from models import Inventory, InventoryError, UserStore, get_secret_key, init_db, inventory_today, ADJUSTMENT_REASONS
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(BASE_DIR, "inventory.db")
+FRONTEND_DIST = os.path.join(BASE_DIR, "frontend", "dist")
+LEGACY_TEMPLATES = os.path.join(BASE_DIR, "..", "tests", "legacy_templates")
+LEGACY_STATIC = os.path.join(BASE_DIR, "..", "tests", "legacy_static")
 
 
 ERROR_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -38,8 +43,11 @@ def error_page(code, message):
     return ERROR_PAGE.format(code=code, message=escape(message)), code
 
 
-def create_app(db_path=DEFAULT_DB, secret_key=None):
-    app = Flask(__name__)
+def create_app(db_path=DEFAULT_DB, secret_key=None, *, legacy_ui=False):
+    app = Flask(__name__,
+                template_folder=LEGACY_TEMPLATES,
+                static_folder=LEGACY_STATIC if legacy_ui else FRONTEND_DIST,
+                static_url_path="/static" if legacy_ui else "")
     init_db(db_path)
     # The session key is kept in inventory.db so logins survive a restart.
     app.config["SECRET_KEY"] = secret_key or os.environ.get("SECRET_KEY") or get_secret_key(db_path)
@@ -67,7 +75,29 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
         if request.method == "POST":
             token = session.get("csrf_token")
             if not token or request.form.get("csrf_token") != token:
+                if request.path.startswith("/api/"):
+                    return jsonify({"error": "Invalid or missing form token. Reload the page and try again."}), 400
                 abort(400, "Invalid or missing form token. Reload the page and try again.")
+
+    @app.before_request
+    def use_react_ui():
+        if legacy_ui:
+            return None
+        if request.endpoint == "reports_page" and request.args.get("export") == "csv":
+            return None
+        old_pages = {
+            "login", "signup", "logout", "products_page", "product_batches_page",
+            "batch_detail_page", "scan_batch_page", "lookup_batch", "forecast_page",
+            "stock_alerts_page", "expiry_alerts_page", "activity_page", "stock_form_page",
+            "adjustments_page", "product_form_page", "edit_product_page", "users_page",
+            "charts_page", "reports_page", "add_product", "edit_product", "delete_product",
+            "change_stock", "add_user", "change_role", "set_active",
+        }
+        if request.endpoint in old_pages:
+            if request.method == "GET":
+                return redirect("/")
+            return jsonify({"error": "Use the React interface at /."}), 410
+        return None
 
     @app.context_processor
     def inject_csrf_token():
@@ -145,6 +175,288 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
         flash("You have been logged out.", "success")
         return redirect(url_for("login"))
 
+    # JSON endpoints for the React frontend. Keep authentication and CSRF
+    # checks on the server, as with the existing HTML routes.
+    @app.route("/api/session")
+    def api_session():
+        token = session.get("csrf_token")
+        if not token:
+            token = secrets.token_hex(16)
+            session["csrf_token"] = token
+        user = g.user
+        return jsonify({
+            "csrf_token": token,
+            "user": {"id": user.id, "username": user.username, "role": user.role}
+            if user else None,
+        })
+
+    @app.route("/api/login", methods=["POST"])
+    def api_login():
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        user = users.get_by_username(username)
+        if not user or not user.is_active or not user.check_password(password):
+            return jsonify({"error": "Invalid username or password."}), 401
+        csrf = session["csrf_token"]
+        session.clear()
+        session["user_id"] = user.id
+        session["csrf_token"] = csrf
+        return jsonify({"user": {"id": user.id, "username": user.username, "role": user.role},
+                        "csrf_token": csrf})
+
+    @app.route("/api/signup", methods=["POST"])
+    def api_signup():
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if password != request.form.get("confirm_password", ""):
+            return jsonify({"error": "Passwords do not match."}), 400
+        try:
+            users.create_user(username, password, role="user")
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Account created. Please log in."}), 201
+
+    @app.route("/api/logout", methods=["POST"])
+    def api_logout():
+        session.clear()
+        token = secrets.token_hex(16)
+        session["csrf_token"] = token
+        return jsonify({"user": None, "csrf_token": token})
+
+    @app.route("/api/products")
+    def api_products():
+        if g.user is None:
+            return jsonify({"error": "Please log in first."}), 401
+        return jsonify([{
+            "id": p.id,
+            "name": p.name,
+            "quantity": p.quantity,
+            "price": p.price,
+            "min_stock": p.min_stock,
+            "expiry_date": p.expiry_date,
+            "category": p.category,
+        } for p in inventory.get_products()])
+
+    def api_auth(admin=False):
+        if g.user is None:
+            return jsonify({"error": "Please log in first."}), 401
+        if admin and not g.user.is_admin():
+            return jsonify({"error": "Admin access required."}), 403
+        return None
+
+    def api_product_data(product):
+        return {**asdict(product), "stock_status": product.stock_status(),
+                "value": product.value, "suggest_restock": product.suggest_restock()}
+
+    def api_batch_data(batch):
+        return {**asdict(batch), "expiry_status": batch.expiry_status(),
+                "days_until_expiry": batch.days_until_expiry()}
+
+    @app.route("/api/workspace")
+    def api_workspace():
+        denied = api_auth()
+        if denied:
+            return denied
+        products = inventory.get_products()
+        today = inventory_today()
+        forecasts = inventory.get_demand_forecasts(today=today)
+        data = {
+            "today": today.isoformat(),
+            "stats": inventory.get_dashboard_stats(products),
+            "products": [api_product_data(p) for p in products],
+            "batches": [api_batch_data(b) for b in inventory.get_batches()],
+            "expiry_alerts": [api_batch_data(b) for b in inventory.get_expiry_alerts(products, today=today)],
+            "forecast": [{**{key: value for key, value in row.items() if key != "product"},
+                          "product": api_product_data(row["product"])} for row in forecasts],
+            "charts": inventory.get_chart_data(products, today=today),
+            "recent": [asdict(m) for m in inventory.get_recent_history()],
+            "adjustment_reasons": ("Damaged", "Lost"),
+        }
+        if g.user.is_admin():
+            data["users"] = [{"id": u.id, "username": u.username, "role": u.role,
+                              "is_active": u.is_active, "created_at": u.created_at}
+                             for u in users.list_users()]
+        return jsonify(data)
+
+    @app.route("/api/movements")
+    def api_movements():
+        denied = api_auth()
+        if denied:
+            return denied
+        try:
+            start, end = read_date_range()
+            movement_type = request.args.get("type") or None
+            if movement_type not in (None, "stock", "adjustment"):
+                return jsonify({"error": "Unknown movement type."}), 400
+            page = int(request.args.get("page", "1"))
+            if page < 1:
+                raise ValueError
+        except ValueError:
+            return jsonify({"error": "Invalid date, type, or page."}), 400
+        total = inventory.count_movements(start, end, movement_type)
+        page_count = max(1, (total + 49) // 50)
+        page = min(page, page_count)
+        rows = inventory.get_movements(start, end, movement_type=movement_type,
+                                       limit=50, offset=(page - 1) * 50)
+        return jsonify({"rows": [asdict(m) for m in rows], "page": page,
+                        "page_count": page_count, "total": total})
+
+    @app.route("/api/report")
+    def api_report():
+        denied = api_auth()
+        if denied:
+            return denied
+        report = request.args.get("report", "stock")
+        if report not in ("stock", "low-stock", "movement", "adjustment"):
+            return jsonify({"error": "Unknown report type."}), 400
+        export = request.args.get("export", "")
+        if export not in ("", "pdf"):
+            return jsonify({"error": "Unknown export format."}), 400
+        try:
+            start, end = read_date_range()
+        except BadRequest as error:
+            return jsonify({"error": error.description}), 400
+        if report in ("movement", "adjustment"):
+            headers = ["Date and time", "User", "Product", "Type", "Action", "Reason", "Notes", "Batch details", "Units"]
+            rows = [[m.timestamp, m.username, m.product_name,
+                     "Adjustment" if m.movement_type == "adjustment" else "Stock movement",
+                     ("Increase" if m.action == "IN" else "Decrease") if m.movement_type == "adjustment" else m.action,
+                     m.reason, m.notes, m.batch_details, m.quantity]
+                    for m in inventory.get_movements(start, end,
+                        movement_type="adjustment" if report == "adjustment" else None)]
+        else:
+            products = inventory.get_products()
+            selected = products if report == "stock" else [p for p in products if p.stock_status() != "In Stock"]
+            batches_by_product = inventory.get_batches_by_product()
+            headers = ["Product", "Category", "Quantity", "Minimum stock", "Price (INR)", "Value (INR)", "Stock status", "Batches / expiry dates"]
+            rows = [[p.name, p.category, p.quantity, p.min_stock, f"{p.price:.2f}", f"{p.value:.2f}",
+                     p.stock_status(), "; ".join(f"Batch #{b.id}: {b.quantity} units ({b.expiry_date or 'No expiry'})"
+                     for b in batches_by_product.get(p.id, [])) or "No stock"] for p in selected]
+        if export == "pdf":
+            from pdf_reports import build_report_pdf
+            titles = {"stock": "Current stock report", "low-stock": "Low stock report",
+                      "movement": "Movement report", "adjustment": "Adjustment report"}
+            pdf = build_report_pdf(titles[report], headers, rows, start=start, end=end,
+                                   generated=inventory_today().isoformat())
+            return Response(pdf, mimetype="application/pdf", headers={
+                "Content-Disposition": f'attachment; filename="{report}-report.pdf"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            })
+        return jsonify({"headers": headers, "rows": rows})
+
+    @app.route("/api/batches/<int:batch_id>")
+    def api_batch(batch_id):
+        denied = api_auth()
+        if denied:
+            return denied
+        batch = inventory.get_batch(batch_id)
+        if not batch:
+            return jsonify({"error": "Batch not found."}), 404
+        return jsonify(api_batch_data(batch))
+
+    @app.route("/api/products", methods=["POST"])
+    def api_create_product():
+        denied = api_auth(admin=True)
+        if denied:
+            return denied
+        try:
+            inventory.add_product(*product_form())
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Product added."}), 201
+
+    @app.route("/api/products/<int:product_id>", methods=["POST"])
+    def api_update_product(product_id):
+        denied = api_auth(admin=True)
+        if denied:
+            return denied
+        try:
+            inventory.update_product(product_id, *product_form())
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Product updated."})
+
+    @app.route("/api/products/<int:product_id>/delete", methods=["POST"])
+    def api_delete_product(product_id):
+        denied = api_auth(admin=True)
+        if denied:
+            return denied
+        try:
+            inventory.delete_product(product_id)
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Product deleted."})
+
+    @app.route("/api/products/<int:product_id>/stock", methods=["POST"])
+    def api_change_stock(product_id):
+        denied = api_auth()
+        if denied:
+            return denied
+        action = request.form.get("action", "").upper()
+        try:
+            inventory.change_stock(product_id, g.user.id, action, request.form.get("amount"),
+                batch_id=request.form.get("batch_id"),
+                **(incoming_expiry() if action == "IN" else {}))
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Stock movement recorded."})
+
+    @app.route("/api/adjustments", methods=["POST"])
+    def api_adjust_stock():
+        denied = api_auth()
+        if denied:
+            return denied
+        if request.form.get("direction") != "decrease":
+            return jsonify({"error": "Stock adjustments can only decrease damaged or lost stock."}), 400
+        reason = request.form.get("reason")
+        if reason not in ("Damaged", "Lost"):
+            return jsonify({"error": "Choose Damaged or Lost as the reason."}), 400
+        try:
+            product_id = int(request.form.get("product_id", ""))
+            inventory.adjust_stock(product_id, g.user.id, "decrease", request.form.get("amount"),
+                reason, "", batch_id=request.form.get("batch_id"))
+        except (InventoryError, ValueError) as error:
+            return jsonify({"error": str(error) if isinstance(error, InventoryError) else "Choose a product."}), 400
+        return jsonify({"message": "Stock adjustment recorded."})
+
+    @app.route("/api/users", methods=["POST"])
+    def api_create_user():
+        denied = api_auth(admin=True)
+        if denied:
+            return denied
+        try:
+            users.create_user(request.form.get("username"), request.form.get("password"),
+                              request.form.get("role", "user"))
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "User account created."}), 201
+
+    @app.route("/api/users/<int:user_id>/role", methods=["POST"])
+    def api_user_role(user_id):
+        denied = api_auth(admin=True)
+        if denied:
+            return denied
+        try:
+            users.set_role(user_id, request.form.get("role"))
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Role updated."})
+
+    @app.route("/api/users/<int:user_id>/active", methods=["POST"])
+    def api_user_active(user_id):
+        denied = api_auth(admin=True)
+        if denied:
+            return denied
+        try:
+            active = request.form.get("active") == "1"
+            if not active and user_id == g.user.id:
+                raise InventoryError("You cannot disable your own account.")
+            users.set_active(user_id, active)
+        except InventoryError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Account updated."})
+
     # ------------------------------------------------------------ dashboard
 
     def render_workspace(template, title, description="", active_page=None, **context):
@@ -188,8 +500,13 @@ def create_app(db_path=DEFAULT_DB, secret_key=None):
                     last_row=min(page * 50, total))
 
     @app.route("/")
-    @login_required
     def dashboard():
+        if not legacy_ui:
+            if not os.path.isfile(os.path.join(FRONTEND_DIST, "index.html")):
+                return error_page(503, "Build the React frontend first: npm.cmd run build in smart-inventory/frontend.")
+            return app.send_static_file("index.html")
+        if g.user is None:
+            return redirect(url_for("login"))
         products = inventory.get_products()
         return render_workspace("dashboard.html", "Inventory overview",
             "A clearer picture of your stock. A smoother day ahead.",

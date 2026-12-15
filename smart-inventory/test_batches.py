@@ -14,7 +14,7 @@ class BatchTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.path = os.path.join(self.temp.name, 'batches.db')
-        self.app = create_app(self.path, secret_key='test')
+        self.app = create_app(self.path, secret_key='test', legacy_ui=True)
         self.app.config['TESTING'] = True
         self.inventory = Inventory(self.path)
         self.client = self.app.test_client()

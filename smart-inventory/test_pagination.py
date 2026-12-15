@@ -14,7 +14,7 @@ class MovementPaginationTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         path = os.path.join(temp.name, "pagination.db")
-        app = create_app(path, secret_key="test")
+        app = create_app(path, secret_key="test", legacy_ui=True)
         app.config["TESTING"] = True
         self.client = app.test_client()
         inventory = Inventory(path)

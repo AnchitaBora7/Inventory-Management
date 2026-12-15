@@ -13,7 +13,7 @@ class MovingAverageForecastTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.path = os.path.join(self.temp.name, "forecast.db")
-        self.app = create_app(self.path, secret_key="test")
+        self.app = create_app(self.path, secret_key="test", legacy_ui=True)
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
         self.inventory = Inventory(self.path)
@@ -60,6 +60,7 @@ class MovingAverageForecastTests(unittest.TestCase):
                       "Expected units taken out in next 7 days", "Units to order",
                       "Expected units taken out is a usage estimate"):
             self.assertIn(label, html)
+        self.assertNotIn("Estimated days current stock lasts", html)
         self.assertNotIn("High-demand probability", html)
 
 

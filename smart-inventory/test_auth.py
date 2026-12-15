@@ -13,7 +13,7 @@ class AuthenticationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.path = os.path.join(self.temp.name, 'inventory.db')
-        self.app = create_app(self.path)
+        self.app = create_app(self.path, legacy_ui=True)
         self.app.config['TESTING'] = True
         self.client = self.app.test_client()
         self.users = UserStore(self.path)
@@ -109,8 +109,8 @@ class AuthenticationTests(unittest.TestCase):
             conn.execute('UPDATE users SET password_hash = ?, role = ?, is_active = 0 WHERE username = ?',
                          (generate_password_hash('changed123'), 'user', 'admin'))
             before = [tuple(r) for r in conn.execute('SELECT * FROM users ORDER BY id')]
-        create_app(self.path)
-        create_app(self.path)
+        create_app(self.path, legacy_ui=True)
+        create_app(self.path, legacy_ui=True)
         with db(self.path) as conn:
             after = [tuple(r) for r in conn.execute('SELECT * FROM users ORDER BY id')]
         self.assertEqual(before, after)

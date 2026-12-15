@@ -1,15 +1,26 @@
 # Smart Inventory Management System
 
-Flask and SQLite inventory application. See the [main project README](../README.md) for the full feature guide, permissions, reporting, database details, and test commands.
+React inventory application with a Flask and SQLite backend. Flask serves the React build as the only live interface. See the [main project README](../README.md) for the full feature guide, permissions, reporting, database details, and test commands.
 
 ## Run from this folder
 
+On a fresh checkout, install and build the frontend once:
+
 ```powershell
 python -m pip install -r requirements.txt
-python app.py
+cd frontend
+npm.cmd install
+npm.cmd run build
+cd ..
 ```
 
-Open http://127.0.0.1:5000. Startup creates missing demonstration accounts and migrates existing databases automatically; no manual setup script is required.
+Then run the app:
+
+```powershell
+..\venv\Scripts\python.exe app.py
+```
+
+Open the React app at http://127.0.0.1:5000. Startup creates missing demonstration accounts and migrates existing databases automatically; no manual setup script is required.
 
 | Role | Username | Password |
 | --- | --- | --- |
@@ -22,7 +33,9 @@ These are demonstration accounts. Existing passwords, roles, and account status 
 
 Separate pages provide Overview, Products, Stock alerts, Expiry alerts, Stock activity, Stock adjustments, Charts, and Reports. Add product is available only to Admins in the sidebar and the Overview/Products pages.
 
-Both signed-in Users and Admins can receive or issue stock for existing products, make adjustments, view charts, and export reports. Adding, editing, or deleting products and managing accounts require an Admin. Users cannot open the Add product form or submit a product-creation request: both GET and POST /products/add return HTTP 403.
+The sidebar also has Scan batch and Demand forecast. Stock and expiry alert links keep their normal icons and show a small `!` beside them only when that alert type has current entries.
+
+Both signed-in Users and Admins can receive or issue stock for existing products, make adjustments, view charts, and export reports. Adding, editing, or deleting products and managing accounts require an Admin. The React interface hides Admin controls from Users, and Flask checks permissions again on the API.
 
 Adding a product creates a new item record. Stock In adds units to an existing item and remains available to both roles.
 
@@ -49,21 +62,21 @@ Existing products migrate into initial batches with their quantities and dates p
 
 Stock In asks for the delivery quantity and its expiry date or `No expiry / date unknown`. Stock Out uses the earliest-expiring dated units first, then undated units, unless a specific batch is chosen. It rejects quantities greater than the available stock.
 
-Stock adjustments record an increase or decrease, positive whole-number quantity, required reason, optional notes, and optional batch selection. Reasons include Damaged, Lost, Counting error, Found stock, and Other. Enter the number of units changed, not the final stock count. For damage or loss, select the affected batch; increases use an existing batch or a chosen expiry date.
+The live Stock adjustments form only decreases stock for **Damaged** or **Lost** units. Enter the number of units to remove. You can select the affected batch; leaving it blank removes the earliest-expiring units first. The form does not collect notes.
 
 Activity and movement exports record the user, timestamp, direction, quantity, adjustment details, and batch allocations. Stock activity and adjustment history show 50 records per page, with date filters and Previous/Next navigation. Their CSV exports include every record matching the selected dates, regardless of the page shown. The adjustment CSV contains only adjustments. Opening quantities and direct product edits are not stock movements. Quantity changes and audit records commit together; failed operations roll back.
 
 ## Charts and reports
 
-**Demand forecast** uses a 30-day moving average of each product's recorded Stock Out units. It divides the units taken out over the past 30 calendar days by 30, then multiplies by seven and rounds up to estimate units likely to be taken out in the next seven days. **Units to order** is a separate calculation: expected seven-day use plus the minimum stock target minus current stock, floored at zero. The table also shows estimated days of stock cover. Stock In, adjustments, and opening quantities are excluded. Days with no movement count as zero. The estimate can miss demand when an item was out of stock.
+**Demand forecast** uses a 30-day moving average of each product's recorded Stock Out units. It divides the units taken out over the past 30 calendar days by 30, then multiplies by seven and rounds up to estimate units likely to be taken out in the next seven days. **Units to order** is a separate calculation: expected seven-day use plus the minimum stock target minus current stock, floored at zero. Stock In, adjustments, and opening quantities are excluded. Days with no movement count as zero. The estimate can miss demand when an item was out of stock.
 
-Charts includes stock health, top-eight product values, stock units by category, and monthly in/out units for 12 calendar months. Monthly movement totals exclude adjustments, opening quantities, and direct edits. Data tables remain available if the Chart.js CDN cannot load.
+Charts includes stock health, top-eight product values, stock units by category, and monthly in/out units for 12 calendar months. Monthly movement totals exclude adjustments, opening quantities, and direct edits. Chart.js is installed locally with the React frontend, and data tables remain available below the charts.
 
-Reports includes current stock, low stock (including out-of-stock products), movement history, and adjustment history filtered by an inclusive date range. CSV downloads and browser Print / Save PDF preserve the selected report filters. Choose Save as PDF in the browser print dialog.
+Reports includes current stock, low stock (including out-of-stock products), movement history, and adjustment history. Movement and adjustment reports accept an inclusive date range. Download CSV or PDF directly; both exports preserve the selected report filters.
 
 ## Database and tests
 
-`inventory.db` beside `app.py` stores accounts, products, batches, movements, allocations, and the persistent session key. Startup migrations preserve existing data. Earlier movement records retain their history without inventing batch allocations.
+`inventory.db` beside `app.py` stores accounts, products, batches, movements, allocations, and the persistent session key. Startup migrations preserve existing data. Earlier movement records retain their history without inventing batch allocations. This repository already tracks `inventory.db`; its `.gitignore` entry only prevents new untracked database files from being added automatically.
 
 Run this folder's tests:
 
